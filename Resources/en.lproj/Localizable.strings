@@ -125,3 +125,165 @@
 "Лицензия" = "License";
 "Открыть условия лицензии…" = "Read the license terms…";
 "Переключение языка как в Windows для macOS" = "Windows-style language switching for macOS";
+
+"RDP: назначения клавиш включены" = "RDP: keyboard mappings enabled";
+"Переназначать модификаторы в RDP" = "Remap modifiers in RDP";
+"Назначения уникальны: выбор занятой клавиши меняет два назначения местами. Левая и правая клавиши сохраняют сторону." = "Mappings are unique: choosing an assigned key swaps the two mappings. Left and right modifiers keep their side.";
+"Модификаторы" = "Modifiers";
+"Использовать горячие клавиши RDP" = "Use RDP keyboard shortcuts";
+"Переключение между окнами" = "Switch between windows";
+"Следующая вкладка" = "Next tab";
+"Закрыть вкладку или окно" = "Close tab or window";
+"Закрыть приложение" = "Close application";
+"Выключено" = "Off";
+"На сервере" = "On the remote server";
+"Горячие клавиши" = "Keyboard shortcuts";
+"Разрешён" = "Allowed";
+"Не разрешён" = "Not allowed";
+"Доступ и совместимость" = "Access and compatibility";
+"Shift переключает окна и вкладки в обратную сторону. Горячие клавиши имеют приоритет над назначениями модификаторов. Повторное назначение сочетания отключает прежнее действие." = "Shift switches windows and tabs in reverse. Keyboard shortcuts take priority over modifier mappings. Assigning a shortcut again disables its previous action.";
+"Назначения RDP требуют «Универсальный доступ», независимо от режима локального переключения. Работают только при активном Windows App, включая его локальные окна. На время их работы переключение языка на Mac приостановлено." = "RDP mappings require Accessibility, regardless of the local switching mode. They apply only while Windows App is foreground, including its local windows. Local language switching pauses while mappings are active.";
+"В Windows App отключите автоматическое использование сочетаний Mac, если оно включено: оно может повторно изменить переданное сочетание. Действие Ctrl + Tab зависит от приложения на сервере." = "In Windows App, disable automatic Mac shortcuts if enabled: they may transform the forwarded shortcut again. Ctrl + Tab behavior depends on the remote application.";
+"В активном Windows App переключение языка на Mac выключено. После перехода в другое приложение переключатель снова работает. Назначения клавиш RDP управляются отдельно." = "Local language switching pauses while Windows App is foreground and resumes when another app is focused. RDP keyboard mappings are controlled separately.";
+
+"Один наблюдатель событий без постоянного опроса. Он распознаёт модификаторы и факт добавления другой клавиши, не сохраняя текст. После смены языка выполняется короткая серия обновлений индикатора. На паузе мониторинг выключен. Для включённых назначений RDP используется отдельный обработчик только при активном Windows App." = "One event observer with no continuous polling. It recognizes modifiers and other key presses without storing text. Input-source updates use a short bounded refresh after switching. Monitoring pauses when disabled. Enabled RDP mappings use a separate handler only while Windows App is foreground.";
+
+"Версия 2.9 · macOS 13 и новее" = "Version 2.9 · macOS 13 and later";
+"Следующая вкладка или документ" = "Next tab or document";
+"Закрыть вкладку или документ" = "Close tab or document";
+"Закрыть активное окно" = "Close active window";
+
+"Удалить из списка" = "Remove from list";
+"Добавить приложение…" = "Add application…";
+"Приложения RDP" = "RDP applications";
+"Выберите приложения, для которых действуют исключение, модификаторы и горячие клавиши RDP. Обрабатывается только активное приложение. В остальных окнах клавиши работают как обычно." = "Choose applications for RDP exclusion, modifier mappings and shortcuts. Only the foreground application is handled. Keys work normally in other applications.";
+"Выберите приложение .app с идентификатором. Само приложение переключателя добавить нельзя." = "Choose an .app with a bundle identifier. The language switcher itself cannot be added.";
+"Назначения клавиш и сочетаний для выбранных приложений RDP." = "Keyboard mappings and shortcuts for selected RDP applications.";
+"В выбранном приложении RDP переключение языка на Mac выключено. После перехода в другое приложение переключатель снова работает. Назначения клавиш RDP управляются отдельно." = "Local language switching pauses in selected RDP applications and resumes when another application is focused. RDP key mappings are controlled separately.";
+"Переключатель работает и при активном выбранном приложении RDP. Он меняет раскладку на Mac; реакция удалённого сервера зависит от настроек клиента RDP." = "Local switching works in selected RDP applications. It changes the Mac input source; the remote response depends on the RDP client settings.";
+"Назначения RDP требуют «Универсальный доступ», независимо от режима локального переключения. Работают только при активном выбранном приложении RDP, включая его локальные окна. На время их работы переключение языка на Mac приостановлено." = "RDP mappings require Accessibility, regardless of the local switching mode. They apply only while a selected RDP application is foreground, including its local windows. Local language switching pauses while mappings are active.";
+
+"Копировать" = "Copy";
+"Вырезать" = "Cut";
+"Вставить" = "Paste";
+"Выделить всё" = "Select all";
+"Отменить действие" = "Undo";
+"Повторить действие" = "Redo";
+"Найти" = "Find";
+"Заменить" = "Replace";
+"Сохранить" = "Save";
+"Печать" = "Print";
+"Новая вкладка" = "New tab";
+"Новое окно" = "New window";
+"Перейти к адресной строке" = "Focus address bar";
+"Восстановить закрытую вкладку" = "Reopen closed tab";
+"Форматировать документ" = "Format document";
+"Комментарий строки" = "Toggle line comment";
+"Найти следующее" = "Find next";
+"Найти предыдущее" = "Find previous";
+"Поиск по файлам" = "Find in files";
+"Палитра команд" = "Command palette";
+"Следующее слово" = "Next word";
+"Предыдущее слово" = "Previous word";
+"Начало строки" = "Start of line";
+"Конец строки" = "End of line";
+"Окна и вкладки" = "Windows and tabs";
+"Редактирование" = "Editing";
+"Поиск" = "Search";
+"Документы" = "Documents";
+"Редактор кода" = "Code editor";
+"Навигация по тексту" = "Text navigation";
+"Версия 2.10 · macOS 13 и новее" = "Version 2.10 · macOS 13 and later";
+"Сочетания редактора кода зависят от приложения на сервере. Ctrl + Y используется для повтора действия; некоторые редакторы используют Ctrl + Shift + Z." = "Code editor shortcuts depend on the remote application. Redo uses Ctrl + Y; some editors use Ctrl + Shift + Z.";
+
+"Версия 2.11 · macOS 13 и новее" = "Version 2.11 · macOS 13 and later";
+"Убрать комментарий строки" = "Remove line comment";
+"Переключить комментарий строки" = "Toggle line comment";
+"Записать свою комбинацию…" = "Record custom shortcut…";
+"Нажмите сочетание · Esc — отмена" = "Press shortcut · Esc to cancel";
+"Добавьте Command, Option или Control" = "Include Command, Option or Control";
+"Запись работает только в этом окне. Нажмите сочетание с Command, Option или Control; Esc отменяет запись. Совпадающее назначение другого действия будет отключено." = "Recording works only in this window. Press a shortcut with Command, Option or Control; Esc cancels. Conflicting bindings of other actions will be disabled.";
+"Command" = "Command";
+"IDE на сервере" = "Server IDE";
+"В Windows" = "In Windows";
+"В обратном порядке — с Shift" = "Reverse direction with Shift";
+"Включено" = "Enabled";
+"Выключенный раздел сохраняет назначения. Сворачивание только скрывает содержимое. Сочетания Windows не зависят от выбранной IDE." = "Disabled sections keep their mappings. Collapsing only hides content. Windows shortcuts are independent of the selected IDE.";
+"Действуют только в активном окне выбранного RDP-клиента" = "Only active when a selected RDP client is in the foreground";
+"Диагностика ввода" = "Input diagnostics";
+"Для отправки клавиш требуется «Универсальный доступ»." = "Sending keystrokes requires Accessibility permission.";
+"Добавить комментарий" = "Comment selection";
+"Добавить своё сочетание…" = "Add a custom shortcut…";
+"Добавить шаг" = "Add a step";
+"Доступ и диагностика…" = "Permissions & diagnostics…";
+"Заменить прежнее назначение" = "Replace previous binding";
+"Запуск при входе" = "Launch at login";
+"Значок и раскладка в строке меню" = "Menu bar icon and language";
+"Изменения сохраняются автоматически" = "Changes are saved automatically";
+"Изменить сочетание" = "Edit shortcut";
+"Изменить…" = "Edit…";
+"Клавиатура в RDP" = "Keyboard in RDP";
+"Модификаторы в RDP" = "RDP modifier keys";
+"На Mac" = "On Mac";
+"На Mac — как в Windows" = "Windows-style switching on Mac";
+"Название" = "Name";
+"Не назначено" = "Not assigned";
+"Не переключать язык на Mac в RDP" = "Pause Mac language switching in RDP";
+"Нет постоянного опроса и задержки распознавания. Назначения клавиш заранее собраны в таблицу. Обработчик RDP работает только в активном выбранном приложении." = "No continuous polling or recognition delay. Key mappings are compiled into a lookup table. RDP processing runs only while a selected application is active.";
+"Отмена" = "Cancel";
+"Оформление" = "Appearance";
+"Переключение языка" = "Language switching";
+"После перехода в другое приложение переключатель снова работает. Назначения RDP управляются отдельно." = "Language switching resumes when you focus another app. RDP mappings are controlled separately.";
+"Предпросмотр строки меню" = "Menu bar preview";
+"При скрытой строке меню настройки можно открыть запуском приложения из «Программ»." = "When the menu bar item is hidden, open settings by launching the app from Applications.";
+"Примеры: Ctrl + Tab, Alt + F4, Ctrl + Num /. Для последовательности добавьте отдельный шаг для каждого сочетания." = "Examples: Ctrl + Tab, Alt + F4, Ctrl + Num /. Add a separate step for each shortcut in a sequence.";
+"Проверка переключения" = "Test language switching";
+"Редактор кода · профиль IDE" = "Code editor · IDE profile";
+"Свои сочетания" = "Custom shortcuts";
+"Своя картинка" = "Custom image";
+"Системная индикация доступна в режиме «Универсальный доступ». Сам значок возле курсора управляется macOS." = "System indication requires Accessibility mode. The cursor indicator is managed by macOS.";
+"Сменить раскладку" = "Switch keyboard language";
+"Сочетание уже назначено" = "Shortcut already assigned";
+"Сочетания EDT нужно сверить со схемой «Общие → Клавиши». Удаление комментария не подменяется переключением." = "Check EDT bindings in General → Keys. Removing comments is distinct from toggling them.";
+"Сочетания Windows" = "Windows shortcuts";
+"Удалить" = "Delete";
+"Удалить комментарий" = "Uncomment selection";
+"Укажите название и корректные сочетания на Mac и в Windows." = "Enter a name and valid Mac and Windows shortcuts.";
+"Шаг %ld" = "Step %ld";
+"Это сочетание используется командой «%@»." = "This shortcut is assigned to “%@”.";
+"Язык приложения" = "App language";
+"Языки" = "Languages";
+"Исправьте одинаковые сочетания" = "Resolve duplicate shortcuts";
+"Эти команды не отправляются, пока их назначения совпадают. Откройте «Изменить…» и выберите другое сочетание." = "These commands are not sent while their bindings overlap. Open Edit and choose a different shortcut.";
+
+"Сеанс RDP ещё не обнаружен" = "No RDP session detected yet";
+
+"Получено событий RDP" = "RDP events received";
+
+"Распознано команд RDP" = "RDP commands matched";
+
+"Отправлено событий RDP" = "RDP events posted";
+
+"macOS не разрешила запустить обработчик RDP" = "macOS did not allow the RDP handler to start";
+
+"Обработчик RDP запущен. Назначений" = "RDP handler started. Bindings";
+
+"Проверка RDP" = "RDP diagnostics";
+
+"Счётчики не сохраняют текст и нажатые клавиши. Перейдите в RDP, выполните сочетание и вернитесь сюда." = "Counters do not store text or pressed keys. Switch to RDP, try a shortcut, then return here.";
+
+"RDP: обработчик недоступен" = "RDP: handler unavailable";
+
+"RDP: назначения выключены" = "RDP: bindings disabled";
+
+"После изменения разрешения перезапустите приложение." = "Restart the app after changing its permission.";
+
+"Язык на сервере" = "Remote keyboard language";
+
+"Сочетание на Mac" = "Mac shortcut";
+
+"Сочетание в Windows" = "Windows shortcut";
+
+"Выберите сочетание, которое уже переключает язык на сервере. Раскладка Mac не меняется. Сочетание с буквой остаётся обычной командой." = "Choose the shortcut already used to switch languages on the server. The Mac layout stays unchanged. Adding a letter keeps the normal shortcut.";
+
+"Отправлено переключений языка" = "Language shortcuts sent";

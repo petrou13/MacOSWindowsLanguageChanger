@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 import ImageIO
 
 final class MenuAppearance: ObservableObject {
+    @Published var enabled: Bool { didSet { save() } }
     @Published var showLanguage: Bool { didSet { save() } }
     @Published var iconKind: Int { didSet { save() } }
     @Published var symbol: String { didSet { save() } }
@@ -12,9 +13,12 @@ final class MenuAppearance: ObservableObject {
     @Published var imageData: Data? { didSet { save() } }
     @Published var imageName: String { didSet { save() } }
     @Published var error = ""
+    private var cachedImage: NSImage?
+    private var imageCached = false
     init() {
         let defaults = UserDefaults.standard
-        defaults.register(defaults: ["menuShowLanguage": true, "menuIconKind": 0, "menuSymbol": "keyboard", "menuEmoji": "⌨️", "menuTemplateImage": false])
+        defaults.register(defaults: ["menuEnabled": true, "menuShowLanguage": true, "menuIconKind": 0, "menuSymbol": "keyboard", "menuEmoji": "⌨️", "menuTemplateImage": false])
+        enabled = defaults.bool(forKey: "menuEnabled")
         showLanguage = defaults.bool(forKey: "menuShowLanguage")
         iconKind = defaults.integer(forKey: "menuIconKind")
         symbol = defaults.string(forKey: "menuSymbol") ?? "keyboard"
@@ -24,7 +28,9 @@ final class MenuAppearance: ObservableObject {
         imageName = defaults.string(forKey: "menuImageName") ?? ""
     }
     private func save() {
+        imageCached = false; cachedImage = nil
         let defaults = UserDefaults.standard
+        defaults.set(enabled, forKey: "menuEnabled")
         defaults.set(showLanguage, forKey: "menuShowLanguage")
         defaults.set(iconKind, forKey: "menuIconKind")
         defaults.set(symbol, forKey: "menuSymbol")
@@ -35,16 +41,16 @@ final class MenuAppearance: ObservableObject {
         NotificationCenter.default.post(name: Notification.Name("LanguageMenuRefresh"), object: nil)
     }
     var image: NSImage? {
+        if imageCached { return cachedImage }
+        imageCached = true
         if iconKind == 1 { return nil }
         if iconKind == 2, let data = imageData, let image = NSImage(data: data) {
-            image.size = NSSize(width: 18, height: 18)
-            image.isTemplate = templateImage
-            return image
+            image.size = NSSize(width: 18, height: 18); image.isTemplate = templateImage
+            cachedImage = image; return image
         }
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             ?? NSImage(systemSymbolName: "keyboard", accessibilityDescription: nil)
-        image?.isTemplate = true
-        return image
+        image?.isTemplate = true; cachedImage = image; return image
     }
     var emojiLabel: String { String(emoji.prefix(1)).isEmpty ? "⌨️" : String(emoji.prefix(1)) }
     func chooseImage() {
@@ -91,65 +97,8 @@ final class MenuAppearance: ObservableObject {
         } catch { self.error = LF("Не удалось открыть файл: %@", error.localizedDescription) }
     }
     func reset() {
-        showLanguage = true; iconKind = 0; symbol = "keyboard"; emoji = "⌨️"
+        enabled = true; showLanguage = true; iconKind = 0; symbol = "keyboard"; emoji = "⌨️"
         templateImage = false; imageData = nil; imageName = ""; error = ""
     }
 }
 
-struct MenuAppearanceView: View {
-    @ObservedObject var appearance: MenuAppearance
-    private let symbols = [("keyboard", L("Клавиатура")), ("globe", L("Глобус")), ("character.bubble", L("Язык")), ("command", "Command"), ("arrow.triangle.2.circlepath", L("Переключение"))]
-    var body: some View {
-        VStack(spacing: 0) {
-            PageIntro(symbol: "menubar.rectangle", title: L("Отображение в строке меню"), subtitle: L("Раскладка, значок и предпросмотр. Изменения применяются сразу."))
-            Form {
-                Section {
-                    Toggle(L("Показывать текущую раскладку"), isOn: $appearance.showLanguage)
-                    Text(L("Если выключено, остаётся только выбранный значок. Доступ к меню приложения сохраняется."))
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                } header: { Text(L("Раскладка в строке меню")) }
-                Section {
-                    Picker(L("Тип значка"), selection: $appearance.iconKind) {
-                        Text(L("Системный символ")).tag(0)
-                        Text(L("Эмодзи")).tag(1)
-                        Text(L("Изображение из файла")).tag(2)
-                    }
-                    if appearance.iconKind == 0 {
-                        HStack {
-                            ForEach(symbols, id: \.0) { symbol, title in
-                                Button { appearance.symbol = symbol } label: {
-                                    Image(systemName: symbol).frame(width: 28, height: 24)
-                                }.help(title).accessibilityLabel(title)
-                            }
-                        }
-                        TextField(L("Имя любого SF Symbol"), text: $appearance.symbol).textFieldStyle(.roundedBorder)
-                        if NSImage(systemSymbolName: appearance.symbol, accessibilityDescription: nil) == nil {
-                            Text(L("Такой символ не найден. Пока отображается клавиатура.")).font(.caption).foregroundStyle(.orange)
-                        }
-                    } else if appearance.iconKind == 1 {
-                        TextField(L("Эмодзи"), text: $appearance.emoji).textFieldStyle(.roundedBorder)
-                        Text(L("Откройте выбор эмодзи через Control + Command + пробел. Используется первый символ."))
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        Button(L("Выбрать изображение…")) { appearance.chooseImage() }
-                        if !appearance.imageName.isEmpty { Text(appearance.imageName).font(.caption).foregroundStyle(.secondary) }
-                        Toggle(L("Адаптировать цвет к светлой и тёмной теме"), isOn: $appearance.templateImage)
-                        Text(L("Для одноцветных значков включите адаптацию. Для цветных изображений оставьте её выключенной. Файл копируется в настройки; оригинал больше не нужен."))
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    if !appearance.error.isEmpty { Text(appearance.error).foregroundStyle(.red) }
-                } header: { Text(L("Значок")) }
-                Section {
-                    HStack {
-                        Text(L("Предпросмотр"))
-                        Spacer()
-                        if let image = appearance.image { Image(nsImage: image).resizable().scaledToFit().frame(width: 18, height: 18) }
-                        else { Text(appearance.emojiLabel) }
-                        if appearance.showLanguage { Text("EN").font(.body.monospaced()) }
-                    }.padding(.vertical, 4)
-                    Button(L("Вернуть стандартный вид")) { appearance.reset() }
-                } header: { Text(L("Как это выглядит")) }
-            }.formStyle(.grouped)
-        }
-    }
-}

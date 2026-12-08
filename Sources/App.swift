@@ -1,15 +1,26 @@
 import SwiftUI
 import AppKit
 import ServiceManagement
+import UniformTypeIdentifiers
+
+final class EngineRuntimeState: ObservableObject {
+    let engine: LanguageEngine
+    init(engine: LanguageEngine) { self.engine = engine }
+}
 
 final class AppModel: ObservableObject {
-    let engine = LanguageEngine()
+    let engine: LanguageEngine
+    let runtime: EngineRuntimeState
     let appearance = MenuAppearance()
+    let shortcuts: ShortcutConfiguration
+    private var menuSignature = ""
     private var tokens: [NSObjectProtocol] = []
+    @Published var expandedRDPGroups: Set<String> = []
+    @Published var choosingRDPApp = false
     @Published var loginEnabled = false
     @Published var loginMessage = ""
     @Published var sample = ""
-    @Published var tab: SettingsTab = .switching
+    @Published var tab: SettingsTab = .switching { didSet { updateDiagnosticVisibility() } }
     @Published var interfaceLanguage = WSInterfaceLanguage() {
         didSet {
             guard interfaceLanguage == "ru" || interfaceLanguage == "en" else { return }
@@ -18,14 +29,45 @@ final class AppModel: ObservableObject {
             engine.refreshLocalization()
         }
     }
-    @Published var diagnosticsShown = false {
-        didSet { engine.diagnosticVisible = diagnosticsShown }
+    @Published var accessFocusRequest = 0
+    @Published var diagnosticsShown = false
+    private var mountedDiagnostics: Set<SettingsTab> = []
+    func setDiagnosticMounted(_ mounted: Bool, on tab: SettingsTab) {
+        if mounted { mountedDiagnostics.insert(tab) }
+        else { mountedDiagnostics.remove(tab) }
+        updateDiagnosticVisibility()
     }
-    init() {
-        tokens.append(NotificationCenter.default.addObserver(forName: Notification.Name("LanguageEngineChanged"), object: engine, queue: .main) { [weak self] _ in
-            self?.objectWillChange.send()
-            NotificationCenter.default.post(name: Notification.Name("LanguageMenuRefresh"), object: nil)
+    var settingsVisible = false {
+        didSet {
+            updateDiagnosticVisibility()
+            if settingsVisible && !oldValue {
+                runtime.objectWillChange.send()
+                objectWillChange.send()
+            }
+        }
+    }
+    private func updateDiagnosticVisibility() {
+        let visible = settingsVisible && mountedDiagnostics.contains(tab)
+        if engine.diagnosticVisible != visible { engine.diagnosticVisible = visible }
+    }
+    init(engine: LanguageEngine = LanguageEngine()) {
+        self.engine = engine
+        runtime = EngineRuntimeState(engine: engine)
+        shortcuts = ShortcutConfiguration(engine: engine)
+        for name in ["LanguageEngineChanged", "LanguageRuntimeChanged"] {
+        tokens.append(NotificationCenter.default.addObserver(forName: Notification.Name(name), object: engine, queue: .main) { [weak self] notification in
+            guard let self else { return }
+            if self.settingsVisible {
+                self.runtime.objectWillChange.send()
+                if notification.name.rawValue == "LanguageEngineChanged" { self.objectWillChange.send() }
+            }
+            let signature = "\(self.engine.languageCode)|\(self.engine.remote)|\(self.engine.enabled)|\(self.engine.localSwitchEnabled)|\(self.engine.listening)|\(self.engine.permitted)|\(self.engine.rdpActive)|\(self.engine.rdpClientFocused)|\(self.interfaceLanguage)"
+            if signature != self.menuSignature {
+                self.menuSignature=signature
+                NotificationCenter.default.post(name: Notification.Name("LanguageMenuRefresh"), object: nil)
+            }
         })
+        }
         tokens.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.recheck() })
         engine.start()
         recheck()
@@ -53,7 +95,13 @@ final class AppModel: ObservableObject {
     }
     var status: String {
         if !engine.enabled { return L("Переключение на паузе") }
+        if engine.rdpActive { return L("RDP: назначения клавиш включены") }
+        if engine.rdpClientFocused {
+            if engine.rdpLanguageEnabled || engine.rdpRemapEnabled || engine.rdpShortcutsEnabled { return L("RDP: обработчик недоступен") }
+            return L("RDP: назначения выключены")
+        }
         if engine.remote { return L("RDP: клавиши без изменений") }
+        if !engine.localSwitchEnabled { return L("Переключение на паузе") }
         if !engine.permitted { return LF("Разрешите %@", accessModeName) }
         if !engine.listening { return L("Мониторинг недоступен — проверьте разрешение") }
         return L("Готово к переключению")
@@ -62,199 +110,7 @@ final class AppModel: ObservableObject {
     func keyboardSettings() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!) }
 }
 
-enum SettingsTab: Hashable { case switching, remote, system, appearance, about }
-
-struct PageIntro: View {
-    let symbol: String
-    let title: String
-    let subtitle: String
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 25, weight: .medium)).foregroundStyle(.tint)
-                .frame(width: 44, height: 44).background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 11))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(L(title)).font(.title2.weight(.semibold))
-                Text(L(subtitle)).font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }.padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 6)
-    }
-}
-
-struct SettingsView: View {
-    @ObservedObject var model: AppModel
-    var body: some View {
-        TabView(selection: $model.tab) {
-            switching.tabItem { Label(L("Переключение"), systemImage: "keyboard") }.tag(SettingsTab.switching)
-            MenuAppearanceView(appearance: model.appearance).tabItem { Label(L("Строка меню"), systemImage: "menubar.rectangle") }.tag(SettingsTab.appearance)
-            remote.tabItem { Label("RDP", systemImage: "desktopcomputer") }.tag(SettingsTab.remote)
-            system.tabItem { Label(L("Основные"), systemImage: "gearshape") }.tag(SettingsTab.system)
-            about.tabItem { Label(L("О приложении"), systemImage: "info.circle") }.tag(SettingsTab.about)
-        }.padding(12).frame(width: 660, height: 600)
-    }
-    private var switching: some View {
-        VStack(spacing: 0) {
-            PageIntro(symbol: "keyboard", title: L("Привычное переключение языка"), subtitle: L("На Mac — как в Windows. Без переназначения клавиш."))
-            Form {
-                Section {
-                    HStack {
-                        Label(model.status, systemImage: model.engine.listening ? "checkmark.circle" : "circle.dashed")
-                        Spacer()
-                        Text(model.engine.languageCode).font(.headline.monospaced()).foregroundStyle(.secondary)
-                    }
-                    Toggle(L("Включить переключение"), isOn: Binding(get: { model.engine.enabled }, set: { model.engine.enabled = $0 }))
-                    Picker(L("Сочетание"), selection: Binding(get: { model.engine.shortcut }, set: { model.engine.shortcut = $0 })) {
-                        Text("⇧ Shift + ⌘ Command").tag(0)
-                        Text("⌥ Option + ⇧ Shift").tag(1)
-                        Text("⌃ Control + ⇧ Shift").tag(2)
-                    }
-                } header: { Text(L("Клавиши")) } footer: {
-                    Text(L("Зажмите одну клавишу, затем вторую — в любом порядке. После отпускания обеих язык сменится. Ограничения по времени нет."))
-                }
-                switchingMode
-                Section {
-                    LabeledContent(L("Текущая раскладка"), value: model.engine.languageName)
-                    TextField(L("Нажмите сочетание и напечатайте несколько букв"), text: $model.sample)
-                        .textFieldStyle(.roundedBorder).accessibilityLabel(L("Проверка раскладки"))
-                    HStack {
-                        Button(L("Переключить сейчас")) { model.engine.switchLanguage() }
-                        Spacer()
-                        Button(L("Обновить")) { model.recheck() }
-                    }
-                    if !model.engine.message.isEmpty { Text(model.engine.message).foregroundStyle(.red) }
-                    Button { model.diagnosticsShown.toggle() } label: {
-                        HStack {
-                            Image(systemName: model.diagnosticsShown ? "chevron.down" : "chevron.right")
-                                .font(.caption.weight(.semibold)).frame(width: 14)
-                            Text(L("Диагностика сочетания"))
-                            Spacer()
-                        }.frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                        .accessibilityValue(model.diagnosticsShown ? L("Развёрнуто") : L("Свёрнуто"))
-                    if model.diagnosticsShown {
-                        Text(model.engine.diagnostic).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                } header: { Text(L("Проверка и диагностика")) } footer: {
-                    Text(L("Сочетание с буквой, например Command + Shift + F, остаётся обычной горячей клавишей и не меняет язык."))
-                }
-            }.formStyle(.grouped)
-        }
-    }
-    @ViewBuilder
-    private var switchingMode: some View {
-        Section {
-            Picker(L("Режим доступа"), selection: Binding(get: { model.engine.accessMode }, set: { model.setAccessMode($0) })) {
-                Text(L("Мониторинг ввода — базовый функционал")).tag(0)
-                Text(L("Универсальный доступ — системное сочетание")).tag(1)
-            }
-            Text(model.engine.accessMode == 0 ? L("Прямая смена раскладки. Требуется только «Мониторинг ввода».") : L("Смена языка через штатное сочетание macOS. Требуется только «Универсальный доступ»."))
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Label(model.engine.permitted ? L("Доступ предоставлен") : LF("Нет доступа: %@", model.accessModeName), systemImage: model.engine.permitted ? "checkmark.shield" : "exclamationmark.triangle")
-                    .foregroundStyle(model.engine.permitted ? Color.secondary : Color.orange)
-                Spacer()
-                Button(L("Открыть настройки доступа…")) { model.openSelectedAccess() }
-            }
-            if !model.engine.permitted {
-                Text(L("Включите приложение в соответствующем списке macOS. Если его нет, добавьте кнопкой «+»."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-        } header: { Text(L("Способ переключения и доступ")) }
-        Section {
-            Label(L("Значок возле текстового курсора"), systemImage: "character.cursor.ibeam")
-            Text(model.engine.systemSwitchStatus)
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if model.engine.accessMode == 1 {
-                Button(L("Настроить системное сочетание…")) { model.keyboardSettings() }
-            }
-        } header: { Text(L("Индикация смены языка")) } footer: {
-            Text(L("Встроенный значок рисует macOS. Отображение раскладки и значок приложения в строке меню настраиваются в разделе «Строка меню»."))
-        }
-    }
-    private var remote: some View {
-        VStack(spacing: 0) {
-            PageIntro(symbol: "desktopcomputer", title: L("Горячие клавиши рабочего сервера"), subtitle: L("Поведение при активном окне Windows App или Microsoft Remote Desktop."))
-            Form {
-                Section {
-                    Toggle(L("Отключать переключатель в RDP"), isOn: Binding(get: { model.engine.excludeRDP }, set: { model.engine.excludeRDP = $0 }))
-                    Text(model.engine.excludeRDP ? L("В активном Windows App мониторинг и переключение выключены. После перехода в другое приложение переключатель снова работает.") : L("Переключатель работает и при активном Windows App. Он меняет раскладку на Mac; реакция удалённого сервера зависит от настроек клиента RDP."))
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                } header: { Text(L("Поведение в RDP")) }
-                Section {
-                    LabeledContent(L("Command и Option"), value: L("Без переназначения"))
-                    LabeledContent("Option + Shift + F", value: L("Без изменений"))
-                    Text(L("Конечное действие сочетания определяется настройками Windows App и приложения на сервере."))
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                } header: { Text(L("Сохранение сочетаний")) }
-                Section {
-                    Text(L("Если вы пользовались другой утилитой, отключите её и отмените сделанные ею переназначения модификаторов."))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button(L("Открыть настройки клавиатуры…")) { model.keyboardSettings() }
-                } header: { Text(L("После других утилит")) }
-            }.formStyle(.grouped)
-        }
-    }
-    private var system: some View {
-        VStack(spacing: 0) {
-            PageIntro(symbol: "gearshape", title: L("Поведение приложения"), subtitle: L("Автозапуск, язык интерфейса и приватность."))
-            Form {
-                Section {
-                    Picker(L("Язык интерфейса"), selection: $model.interfaceLanguage) {
-                        Text("Русский").tag("ru")
-                        Text("English").tag("en")
-                    }
-                } header: { Text(L("Язык интерфейса")) } footer: {
-                    Text(L("Изменение применяется сразу и не меняет раскладку клавиатуры."))
-                }
-                Section {
-                    Toggle(L("Запускать при входе в macOS"), isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }))
-                    if !model.loginMessage.isEmpty { Text(model.loginMessage).foregroundStyle(.red) }
-                } header: { Text(L("Автозапуск")) } footer: {
-                    Text(L("Храните приложение в постоянном месте, например в папке «Программы»."))
-                }
-                Section {
-                    Label(L("Введённый текст не сохраняется"), systemImage: "lock")
-                    Label(L("Сетевые запросы не выполняются"), systemImage: "network.slash")
-                    DisclosureGroup(L("Как уменьшается нагрузка")) {
-                        Text(L("Один наблюдатель событий без постоянного опроса. Он распознаёт модификаторы и факт добавления другой клавиши, не сохраняя текст. После смены языка выполняется короткая серия обновлений индикатора. На паузе и в RDP при включённом исключении мониторинг выключен."))
-                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
-                    }
-                } header: { Text(L("Приватность")) }
-            }.formStyle(.grouped)
-        }
-    }
-    private var about: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 18) {
-                Image(nsImage: NSImage(named: NSImage.applicationIconName) ?? NSImage()).resizable().frame(width: 76, height: 76).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("MacOSWindowsLanguageChanger").font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                    Text(L("Переключение языка как в Windows для macOS")).foregroundStyle(.secondary)
-                    Text(L("Версия 2.8 · macOS 13 и новее")).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-            }.padding(24)
-            Form {
-                Section {
-                    Text(L("Переключение языка на Mac через Shift + Command, Option + Shift или Control + Shift. Исключение для Windows App настраивается на вкладке RDP."))
-                        .fixedSize(horizontal: false, vertical: true)
-                } header: { Text(L("Для чего приложение")) }
-                Section {
-                    Text(L("Личное и рабочее использование разрешено. Продажа и платное распространение приложения запрещены."))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button(L("Открыть условия лицензии…")) {
-                        if let url = Bundle.main.url(forResource: "LICENSE", withExtension: "txt") {
-                            NSWorkspace.shared.open(url)
-                        }
-                    }
-                } header: { Text(L("Лицензия")) }
-            }.formStyle(.grouped)
-        }
-    }
-}
-
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     var model: AppModel!
     var item: NSStatusItem!
     var window: NSWindow!
@@ -277,21 +133,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "MacOSWindowsLanguageChanger")
         item.button?.imagePosition = .imageLeading
         refreshToken = NotificationCenter.default.addObserver(forName: Notification.Name("LanguageMenuRefresh"), object: nil, queue: .main) { [weak self] _ in self?.refreshMenu() }
-        let host = NSHostingController(rootView: SettingsView(model: model))
-        window = NSWindow(contentViewController: host)
-        window.title = "MacOSWindowsLanguageChanger"
-        window.styleMask = [.titled, .closable, .miniaturizable]
-        window.isReleasedWhenClosed = false
-        window.center()
         refreshMenu()
-        if !UserDefaults.standard.bool(forKey: "openedV28") {
-            UserDefaults.standard.set(true, forKey: "openedV28")
+        if !UserDefaults.standard.bool(forKey: "openedV212") {
+            UserDefaults.standard.set(true, forKey: "openedV212")
             showSettings(nil)
         }
     }
+    private var mainMenuLanguage=""
+    func configureMainMenu() {
+        mainMenuLanguage=model.interfaceLanguage
+    let mainMenu=NSMenu(), appMenu=NSMenu(), editMenu=NSMenu(title:L("Редактирование"))
+        let appItem=NSMenuItem(title:"MacOSWindowsLanguageChanger",action:nil,keyEquivalent:"")
+        appItem.submenu=appMenu; mainMenu.addItem(appItem)
+        let settingsItem=appMenu.addItem(withTitle:L("Настройки…"),action:#selector(showSettings(_:)),keyEquivalent:","); settingsItem.target=self
+        appMenu.addItem(.separator())
+        let quit=appMenu.addItem(withTitle:L("Завершить «MacOSWindowsLanguageChanger»"),action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q"); quit.target=NSApp
+        let editItem=NSMenuItem(title:L("Редактирование"),action:nil,keyEquivalent:""); editItem.submenu=editMenu; mainMenu.addItem(editItem)
+        for (title,selector,key) in [("Отменить действие","undo:","z"),("Вырезать","cut:","x"),("Копировать","copy:","c"),("Вставить","paste:","v"),("Выделить всё","selectAll:","a")] { editMenu.addItem(withTitle:L(title),action:Selector(selector),keyEquivalent:key) }
+        NSApp.mainMenu=mainMenu
+    }
     func refreshMenu() {
         guard item != nil, model != nil else { return }
+        if mainMenuLanguage != model.interfaceLanguage { configureMainMenu() }
         let appearance = model.appearance
+        item.isVisible = appearance.enabled
         item.button?.image = appearance.image
         item.button?.imagePosition = .imageLeading
         let iconText = appearance.iconKind == 1 ? appearance.emojiLabel : ""
@@ -299,7 +164,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.title = [iconText, language].filter { !$0.isEmpty }.joined(separator: " ")
         if item.button?.image != nil && !language.isEmpty { item.button?.title = " " + language }
         item.button?.toolTip = model.status
-        let menu = NSMenu()
+        if item.menu == nil {
+            let menu = NSMenu()
+            menu.delegate = self
+            menuNeedsUpdate(menu)
+            item.menu = menu
+        }
+    }
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        // Build current commands only when the user opens the menu. Updating
+        // the status label after every language change must not rebuild it.
+        menu.removeAllItems()
         menu.addItem(withTitle: model.status, action: nil, keyEquivalent: "")
         menu.addItem(.separator())
         let settings = menu.addItem(withTitle: L("Настройки…"), action: #selector(showSettings(_:)), keyEquivalent: ","); settings.target = self
@@ -317,13 +192,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: L("Завершить «MacOSWindowsLanguageChanger»"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.menu = menu
     }
-    @objc func showSettings(_ sender: Any?) { NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil); model.recheck() }
+    func windowWillClose(_ notification: Notification) { model.settingsVisible = false }
+    func windowDidMiniaturize(_ notification: Notification) { model.settingsVisible = false }
+    func windowDidDeminiaturize(_ notification: Notification) { updateSettingsVisibility() }
+    func windowDidBecomeKey(_ notification: Notification) {
+        updateSettingsVisibility()
+        if model.settingsVisible { model.runtime.objectWillChange.send() }
+    }
+    func windowDidChangeOcclusionState(_ notification: Notification) { updateSettingsVisibility() }
+    private func updateSettingsVisibility() {
+        guard let window else { model.settingsVisible = false; return }
+        model.settingsVisible = window.isVisible && !window.isMiniaturized && (window.isKeyWindow || window.occlusionState.contains(.visible))
+    }
+    @objc func showSettings(_ sender: Any?) {
+        if window == nil {
+            // A menu-only launch must not build an invisible SwiftUI form and
+            // initialize its text-input/appearance services for the whole session.
+            let host = NSHostingController(rootView: SettingsView(model: model))
+            window = NSWindow(contentViewController: host)
+            window.delegate = self
+            window.title = "MacOSWindowsLanguageChanger"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.setContentSize(NSSize(width: 740, height: 690))
+            window.contentMinSize = NSSize(width: 640, height: 560)
+            window.isReleasedWhenClosed = false
+            window.center()
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        updateSettingsVisibility()
+        model.recheck()
+    }
     @objc func togglePause(_ sender: Any?) { model.engine.enabled.toggle() }
     @objc func selectSource(_ sender: NSMenuItem) { if let id = sender.representedObject as? String { model.engine.selectSource(id) } }
+    func applicationWillTerminate(_ notification: Notification) { model?.engine.stop() }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { showSettings(nil); return true }
 }
+#if !WS_ENERGY_TESTS
 @main
 struct ApplicationEntry {
     static func main() {
@@ -334,3 +240,4 @@ struct ApplicationEntry {
         withExtendedLifetime(delegate) { app.run() }
     }
 }
+#endif
